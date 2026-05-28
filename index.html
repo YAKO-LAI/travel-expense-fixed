@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅遊花費記帳系統 - 雲端多旅程版 (含發票留存)</title>
+<link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<script src="https://unpkg.com/appwrite@14.0.1"></script>
+<style>
+/* ================= CSS 樣式 ================= */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans, sans-serif); background: var(--color-background-tertiary, #f5f5f0); color: var(--color-text-primary); min-height: 100vh; }
+
+:root {
+  --c-accent: #1D9E75; --c-accent-light: #E1F5EE; --c-accent-dark: #0F6E56;
+  --radius: 12px; --radius-sm: 8px;
+  --color-background-primary: #ffffff; --color-background-secondary: #f9f9f9;
+  --color-border-secondary: #e0e0e0; --color-border-tertiary: #ebebeb;
+  --color-text-primary: #333333; --color-text-secondary: #777777;
+}
+
+.app { max-width: 900px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+.header-titles h1 { font-size: 22px; font-weight: 500; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.header-titles p { font-size: 14px; color: var(--color-text-secondary); }
+.cloud-status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 10px; background: #e3f2fd; color: #1976d2; border-radius: 20px; margin-top: 8px; }
+
+.trip-manager { display: flex; gap: 6px; align-items: center; background: var(--color-background-primary); padding: 8px 12px; border-radius: var(--radius-sm); border: 0.5px solid var(--color-border-tertiary); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+.trip-manager select { padding: 6px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: 6px; font-size: 14px; background: var(--color-background-secondary); font-weight: 500; cursor: pointer; outline: none; max-width: 200px; text-overflow: ellipsis; }
+.trip-manager select:focus { border-color: var(--c-accent); }
+
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+.stat-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--radius-sm); padding: 1rem; }
+.stat-card .label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 6px; }
+.stat-card .value { font-size: 22px; font-weight: 500; }
+.stat-card .sub { font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+
+.tabs { display: flex; gap: 4px; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 1.5rem; }
+.tab { flex: 1; padding: 8px 12px; border: none; background: none; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--color-text-secondary); cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.tab.active { background: var(--c-accent); color: #fff; }
+.tab:hover:not(.active) { background: var(--color-background-secondary); color: var(--color-text-primary); }
+
+.card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-group label { font-size: 12px; color: var(--color-text-secondary); font-weight: 500; }
+.form-group input, .form-group select, .form-group textarea { padding: 8px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--radius-sm); font-size: 14px; background: var(--color-background-secondary); color: var(--color-text-primary); font-family: inherit; }
+.form-group input:focus, .form-group select:focus { outline: none; border-color: var(--c-accent); }
+.form-group textarea { resize: vertical; min-height: 70px; }
+.amount-row { display: flex; gap: 8px; }
+.amount-row input { flex: 1; }
+.amount-row select { width: 90px; }
+
+.ai-tag { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; background: var(--c-accent-light); color: var(--c-accent-dark); border-radius: 20px; width: fit-content; margin-top: 4px; }
+.btn { padding: 9px 18px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s; background: var(--color-background-primary); color: var(--color-text-primary); font-family: inherit; }
+.btn:hover { background: var(--color-background-secondary); }
+.btn.primary { background: var(--c-accent); color: #fff; border-color: var(--c-accent); }
+.btn.danger { color: #A32D2D; border-color: transparent; background: transparent; }
+.btn.danger:hover { background: #FCEBEB; }
+.btn.icon-only { padding: 6px; } 
+.btn.sm { padding: 5px 10px; font-size: 12px; }
+.btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; }
+
+.category-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+.expense-list { display: flex; flex-direction: column; gap: 8px; }
+.expense-item { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--radius); padding: 1rem 1.25rem; display: flex; align-items: center; gap: 12px; transition: box-shadow 0.15s; }
+.expense-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.expense-info { flex: 1; min-width: 0; }
+.expense-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+.receipt-link { font-size: 12px; color: var(--c-accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; background: var(--c-accent-light); border-radius: 12px; }
+.receipt-link:hover { background: #ccebe0; }
+.expense-meta { font-size: 12px; color: var(--color-text-secondary); display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.expense-amount { text-align: right; flex-shrink: 0; }
+.expense-amount .original { font-size: 15px; font-weight: 500; }
+.expense-amount .twd { font-size: 12px; color: var(--color-text-secondary); }
+.expense-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+.filter-row { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+.filter-row select, .filter-row input { padding: 7px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--radius-sm); font-size: 13px; background: var(--color-background-primary); color: var(--color-text-primary); font-family: inherit; }
+.filter-row .spacer { flex: 1; }
+
+.upload-area { border: 1.5px dashed var(--color-border-secondary); border-radius: var(--radius); padding: 2.5rem; text-align: center; cursor: pointer; transition: all 0.2s; }
+.upload-area:hover, .upload-area.drag { border-color: var(--c-accent); background: var(--c-accent-light); }
+.upload-area i { font-size: 36px; color: var(--color-text-secondary); margin-bottom: 12px; display: block; }
+.upload-area p { font-size: 14px; color: var(--color-text-secondary); }
+.ocr-result { background: var(--color-background-secondary); border-radius: var(--radius-sm); padding: 1rem; margin-top: 1rem; font-size: 13px; }
+.ocr-result h4 { font-size: 13px; font-weight: 500; margin-bottom: 8px; color: var(--color-text-secondary); }
+
+.chart-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.chart-bar-row .bar-label { width: 60px; font-size: 12px; color: var(--color-text-secondary); text-align: right; flex-shrink: 0; }
+.chart-bar-row .bar-wrap { flex: 1; background: var(--color-background-secondary); border-radius: 4px; height: 22px; overflow: hidden; }
+.chart-bar-row .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 500; color: #fff; transition: width 0.5s ease; }
+.chart-bar-row .bar-val { width: 80px; font-size: 12px; text-align: right; color: var(--color-text-secondary); flex-shrink: 0; }
+
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 1rem; }
+.modal { background: var(--color-background-primary); border-radius: var(--radius); padding: 1.5rem; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+
+.loading-dot { display: inline-block; animation: blink 1.2s infinite; }
+.loading-dot:nth-child(2) { animation-delay: 0.2s; }
+.loading-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+.empty-state { text-align: center; padding: 3rem; color: var(--color-text-secondary); }
+.empty-state i { font-size: 48px; margin-bottom: 12px; display: block; }
+.exchange-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.exchange-card { background: var(--color-background-secondary); border-radius: var(--radius-sm); padding: 10px; text-align: center; }
+.exchange-card .curr { font-size: 18px; font-weight: 500; }
+.exchange-card .rate { font-size: 12px; color: var(--color-text-secondary); }
+.section-title { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.tag-analyzing { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-accent); }
+#hidden-file { display: none; }
+
+/* ── Auth Screen ─────────────────────────────── */
+#auth-screen {
+  position: fixed; inset: 0; z-index: 9999;
+  background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  display: flex; align-items: center; justify-content: center;
+  font-family: Arial, sans-serif;
+}
+.auth-card {
+  background: #fff; border-radius: 16px; padding: 2.5rem 2rem;
+  width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+}
+.auth-logo { text-align:center; margin-bottom:1.5rem; }
+.auth-logo i { font-size:42px; color:#1D9E75; }
+.auth-logo h2 { margin:8px 0 4px; font-size:1.3rem; color:#1A5276; }
+.auth-logo p { font-size:0.82rem; color:#888; margin:0; }
+.auth-tabs { display:flex; gap:0; margin-bottom:1.5rem; border-radius:8px; overflow:hidden; border:1.5px solid #e0e0e0; }
+.auth-tab { flex:1; padding:8px; text-align:center; cursor:pointer; font-size:0.9rem; font-weight:600; background:#f5f5f5; color:#888; border:none; transition:all 0.2s; }
+.auth-tab.active { background:#1D9E75; color:#fff; }
+.auth-field { margin-bottom:1rem; }
+.auth-field label { display:block; font-size:0.8rem; font-weight:600; color:#555; margin-bottom:4px; }
+.auth-field input { width:100%; padding:10px 12px; border:1.5px solid #ddd; border-radius:8px; font-size:0.95rem; box-sizing:border-box; outline:none; transition:border 0.2s; }
+.auth-field input:focus { border-color:#1D9E75; }
+.auth-btn { width:100%; padding:12px; background:#1D9E75; color:#fff; border:none; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; margin-top:0.5rem; transition:background 0.2s; }
+.auth-btn:hover { background:#17876a; }
+.auth-btn:disabled { background:#aaa; cursor:not-allowed; }
+.auth-error { color:#c0392b; font-size:0.82rem; margin-top:8px; text-align:center; min-height:18px; }
+.auth-user-info { display:flex; align-items:center; gap:8px; font-size:0.82rem; color:#555; }
+.auth-user-info strong { color:#1A5276; }
+</style>
+</head>
+<body>
+<!-- Auth Screen -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <i class="ti ti-world"></i>
+      <h2>旅遊花費記帳系統</h2>
+      <p>請登入或註冊帳號以繼續</p>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">登入</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')">註冊</button>
+    </div>
+    <div id="auth-login">
+      <div class="auth-field"><label>Email</label><input type="email" id="login-email" placeholder="your@email.com" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <div class="auth-field"><label>密碼</label><input type="password" id="login-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <button class="auth-btn" id="login-btn" onclick="doLogin()"><i class="ti ti-login"></i> 登入</button>
+    </div>
+    <div id="auth-register" style="display:none">
+      <div class="auth-field"><label>名稱</label><input type="text" id="reg-name" placeholder="你的名字"></div>
+      <div class="auth-field"><label>Email</label><input type="email" id="reg-email" placeholder="your@email.com"></div>
+      <div class="auth-field"><label>密碼（至少 8 位）</label><input type="password" id="reg-password" placeholder="••••••••"></div>
+      <button class="auth-btn" id="reg-btn" onclick="doRegister()"><i class="ti ti-user-plus"></i> 註冊並登入</button>
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+  </div>
+</div>
+
+<div class="app" id="main-app" style="display:none">
+  <div class="header-top">
+    <div class="header-titles">
+      <h1><i class="ti ti-world" style="color:var(--c-accent)"></i> 旅遊花費記帳系統</h1>
+      <p>智能分析 · 多幣別換算 · 支援多旅程與發票留存</p>
+      <div class="cloud-status" id="cloud-status"><i class="ti ti-cloud"></i> 檢查連線狀態...</div>
+      <div class="auth-user-info" id="user-info" style="display:none">
+        <i class="ti ti-user-circle" style="color:var(--c-accent)"></i>
+        <strong id="user-name-display"></strong>
+        <button class="btn sm" onclick="doLogout()" title="登出" style="margin-left:4px">
+          <i class="ti ti-logout"></i> 登出
+        </button>
+      </div>
+    </div>
+    
+    <div class="trip-manager">
+      <i class="ti ti-plane-departure" style="color: var(--color-text-secondary); margin-right: 4px;"></i>
+      <select id="global-trip-selector" onchange="switchTrip()"></select>
+      <button class="btn sm icon-only" onclick="addTrip()" title="新增旅程"><i class="ti ti-plus"></i></button>
+      <button class="btn sm icon-only" onclick="editTrip()" title="編輯旅程名稱"><i class="ti ti-pencil"></i></button>
+      <button class="btn sm danger icon-only" onclick="deleteTrip()" title="刪除目前旅程"><i class="ti ti-trash"></i></button>
+    </div>
+  </div>
+
+  <div class="stats-grid" id="stats-grid">
+    <div class="stat-card"><div class="label">本趟總花費（TWD）</div><div class="value" id="stat-total">$0</div><div class="sub">僅計算目前旅程</div></div>
+    <div class="stat-card"><div class="label">本趟消費筆數</div><div class="value" id="stat-count">0</div><div class="sub">筆記錄</div></div>
+    <div class="stat-card"><div class="label">最大單筆消費</div><div class="value" id="stat-max">$0</div><div class="sub">TWD</div></div>
+    <div class="stat-card"><div class="label">今日花費</div><div class="value" id="stat-today">$0</div><div class="sub">TWD</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('list')"><i class="ti ti-list"></i> 記錄清單</button>
+    <button class="tab" onclick="switchTab('add')"><i class="ti ti-plus"></i> 新增記帳</button>
+    <button class="tab" onclick="switchTab('ocr')"><i class="ti ti-scan"></i> 上傳發票</button>
+    <button class="tab" onclick="switchTab('analysis')"><i class="ti ti-chart-pie"></i> 分析報表</button>
+  </div>
+
+  <div id="tab-list">
+    <div class="filter-row">
+      <select id="filter-cat" onchange="renderList()"><option value="">所有類別</option></select>
+      <select id="filter-curr" onchange="renderList()"><option value="">所有幣別</option></select>
+      <input type="text" id="filter-search" placeholder="搜尋..." oninput="renderList()" style="width:160px">
+      <div class="spacer"></div>
+      <button class="btn sm" onclick="exportCSV()"><i class="ti ti-download"></i> 匯出本趟 CSV</button>
+    </div>
+    <div class="expense-list" id="expense-list"></div>
+  </div>
+
+  <div id="tab-add" style="display:none">
+    <div class="card">
+      <div class="section-title">新增消費記錄 (加入至當前旅程)</div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>消費名稱</label>
+          <input type="text" id="f-name" placeholder="例：壽司郎午餐、機場接駁車..." oninput="autoAnalyze()">
+          <div id="f-ai-tag" style="display:none" class="ai-tag"><i class="ti ti-sparkles"></i> <span id="f-ai-text">AI 分析中</span></div>
+        </div>
+        <div class="form-group">
+          <label>金額</label>
+          <div class="amount-row">
+            <input type="number" id="f-amount" placeholder="0" min="0" step="0.01">
+            <select id="f-currency" class="currency-select"></select>
+          </div>
+        </div>
+        <div class="form-group"><label>日期</label><input type="date" id="f-date"></div>
+        <div class="form-group"><label>類別</label><select id="f-category" class="category-select"></select></div>
+        <div class="form-group"><label>地點</label><input type="text" id="f-location" placeholder="例：東京、大阪、首爾..."></div>
+        <div class="form-group full"><label>備註</label><textarea id="f-note" placeholder="備註（選填）"></textarea></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="clearForm()"><i class="ti ti-x"></i> 清除</button>
+        <button class="btn primary" onclick="saveExpense()"><i class="ti ti-check"></i> 儲存記錄</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-ocr" style="display:none">
+    <div class="card">
+      <div class="section-title">上傳發票與影像留存 (加入至當前旅程)</div>
+      <div class="upload-area" id="upload-area" onclick="document.getElementById('hidden-file').value=''; document.getElementById('hidden-file').click()" ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+        <i class="ti ti-file-upload"></i>
+        <p><strong>點擊上傳</strong>或拖放圖片到此處</p><p style="font-size:0.85em;opacity:0.7;margin-top:4px">支援圖片、PDF、Excel、Word、CSV，可一次多選</p>
+      </div>
+      <input type="file" id="hidden-file" accept="image/*,application/pdf,.pdf,.xlsx,.xls,.doc,.docx,.csv,.txt" multiple onchange="handleFileSelect(event)">
+      
+      <div id="ocr-preview" style="display:none; margin-top:1rem;">
+        <img id="ocr-img" style="max-width:100%; border-radius:8px; border:0.5px solid var(--color-border-tertiary)">
+      </div>
+      <div id="ocr-status" style="display:none; margin-top:1rem;"></div>
+      
+      <div id="ocr-fields" style="display:none; margin-top:1rem;">
+        <div class="ocr-result">
+          <h4><i class="ti ti-sparkles"></i> AI 辨識結果</h4>
+          <div class="form-grid" style="margin-top:10px">
+            <div class="form-group full"><label>消費名稱</label><input type="text" id="ocr-name"></div>
+            <div class="form-group"><label>金額</label><div class="amount-row"><input type="number" id="ocr-amount"><select id="ocr-currency" class="currency-select"></select></div></div>
+            <div class="form-group"><label>日期</label><input type="date" id="ocr-date"></div>
+            <div class="form-group"><label>類別</label><select id="ocr-category" class="category-select"></select></div>
+          </div>
+          <div class="btn-row"><button class="btn primary" onclick="saveOcrExpense()"><i class="ti ti-cloud-upload"></i> 儲存記錄與上傳發票</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-analysis" style="display:none">
+    <div class="card" style="margin-bottom:1rem">
+      <div class="section-title">各類別花費佔比</div>
+      <div id="chart-cat"></div>
+    </div>
+    <div class="card" style="margin-bottom:1rem">
+      <div class="section-title">幣別換算匯率（參考）</div>
+      <div class="exchange-grid" id="exchange-grid-container"></div>
+    </div>
+    <div class="card"><div class="section-title">各地點花費</div><div id="chart-loc"></div></div>
+  </div>
+</div>
+
+<div id="edit-modal" style="display:none" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>編輯消費記錄</h3>
+      <button class="btn sm" onclick="closeModal()"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group full"><label>消費名稱</label><input type="text" id="e-name"></div>
+      <div class="form-group"><label>金額</label><div class="amount-row"><input type="number" id="e-amount"><select id="e-currency" class="currency-select"></select></div></div>
+      <div class="form-group"><label>日期</label><input type="date" id="e-date"></div>
+      <div class="form-group"><label>類別</label><select id="e-category" class="category-select"></select></div>
+      <div class="form-group"><label>地點</label><input type="text" id="e-location"></div>
+      <div class="form-group full"><label>備註</label><textarea id="e-note"></textarea></div>
+      <div class="form-group full">
+        <label>發票圖片（補傳）</label>
+        <div id="e-img-preview" style="display:none; margin-bottom:8px;">
+          <img id="e-img" style="max-width:100%; max-height:160px; border-radius:8px; border:0.5px solid var(--color-border-tertiary)">
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn sm" type="button" onclick="document.getElementById('e-file-input').value=''; document.getElementById('e-file-input').click()">
+            <i class="ti ti-photo-up"></i> 選擇圖片
+          </button>
+          <button class="btn sm" type="button" id="e-img-clear-btn" style="display:none;" onclick="clearEditImage()">
+            <i class="ti ti-trash"></i> 移除圖片
+          </button>
+          <span id="e-img-filename" style="font-size:0.82em; color:var(--color-text-secondary);"></span>
+        </div>
+        <input type="file" id="e-file-input" accept="image/*,application/pdf,.pdf,.xlsx,.xls,.doc,.docx,.csv,.txt" style="display:none" onchange="handleEditFileSelect(event)">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn primary" onclick="updateExpense()"><i class="ti ti-check"></i> 儲存變更</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// ⚠️ 填入你的 Appwrite 專案資訊
+// ==========================================
+const PROJECT_ID = '6a16843a0039df80c0df'; 
+const DB_ID = '6a168565002264923329';     
+const COL_ID = 'expenses';  
+const TRIPS_COL_ID = 'trips';
+const BUCKET_ID = '6a168ba90033123cd7c6'; 
+
+const { Client, Databases, Storage, Account, ID, Query } = Appwrite;
+const client = new Client().setEndpoint('https://sgp.cloud.appwrite.io/v1').setProject(PROJECT_ID);
+const databases = new Databases(client);
+const storage = new Storage(client);
+const account = new Account(client);
+
+let currentUser = null; // 目前登入的使用者
+
+// 基礎常數與設定
+const RATES = { TWD:1, JPY:0.21, USD:32.5, EUR:35.2, KRW:0.024, THB:0.91, HKD:4.16, GBP:41.3, SGD:24.0, AUD:21.5 };
+const CAT_INFO = {
+  food: { label:'餐飲', icon:'ti-bowl-chopsticks', color:'#BA7517', bg:'#FAEEDA' },
+  transport: { label:'交通', icon:'ti-train', color:'#185FA5', bg:'#E6F1FB' },
+  hotel: { label:'住宿', icon:'ti-bed', color:'#534AB7', bg:'#EEEDFE' },
+  shopping: { label:'購物', icon:'ti-shopping-bag', color:'#993556', bg:'#FBEAF0' },
+  activity: { label:'景點活動', icon:'ti-photo', color:'#3B6D11', bg:'#EAF3DE' },
+  other: { label:'其他', icon:'ti-dots', color:'#5F5E5A', bg:'#F1EFE8' }
+};
+const CAT_KEYWORDS = { food: ['餐','食','飯','麵','壽司','餐廳'], transport: ['車','機場','地鐵','機票'], hotel: ['住宿','飯店'], shopping: ['購物','藥妝','免稅'], activity: ['票','門票','景點'] };
+
+// 狀態變數
+const defaultTrips = [
+  { id: 'trip_fr_it', name: '法國、義大利 (2026/10/11)' },
+  { id: 'trip_nordic', name: '北歐挪威芬蘭 (2026/10)' }
+];
+let trips = JSON.parse(localStorage.getItem('travel_trips')) || defaultTrips;
+let currentTripId = localStorage.getItem('current_trip_id') || trips[0]?.id || 'trip_default';
+
+// 確保 currentTripId 存在
+if (!trips.find(t => t.id === currentTripId)) {
+  currentTripId = trips[0]?.id;
+  localStorage.setItem('current_trip_id', currentTripId);
+}
+
+let expenses = [];
+let editingId = null;
+let analyzeTimer = null;
+let currentOcrFile = null; 
+let currentOcrDataUrl = null;
+let ocrQueue = [];     // 多張發票佇列
+let ocrQueueIndex = 0; // 目前處理到第幾張
+
+// Helper 函式
+const toTWD = (amount, currency) => amount * (RATES[currency] || 1);
+const fmt = n => Math.round(n).toLocaleString();
+const today = () => new Date().toISOString().split('T')[0];
+function getCurrentExpenses() { return expenses.filter(e => e.tripId === currentTripId); }
+
+// 初始化
+function initializeApp() {
+  if (PROJECT_ID.includes('請替換成')) {
+    // 單機測試模式：直接跳過登入
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = '';
+    document.getElementById('cloud-status').innerHTML = '<i class="ti ti-alert-circle"></i> 未設定 Appwrite ID（單機測試模式）';
+    document.getElementById('cloud-status').style.color = '#A32D2D';
+    document.getElementById('cloud-status').style.background = '#FCEBEB';
+    populateDropdowns(); renderExchangeRates();
+    document.getElementById('f-date').value = today();
+    expenses = JSON.parse(localStorage.getItem('local_fallback_expenses')) || [];
+    renderTripSelector(); updateState();
+  } else {
+    // 每次開啟頁面都強制重新登入，保護資料安全
+    account.deleteSession('current').catch(()=>{}).finally(()=>{
+      // session 刪除後，顯示登入畫面（auth-screen 預設已顯示）
+    });
+  }
+}
+
+function onLoginSuccess(user) {
+  currentUser = user;
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('main-app').style.display = '';
+  document.getElementById('user-info').style.display = 'flex';
+  document.getElementById('user-name-display').textContent = user.name || user.email;
+  document.getElementById('f-date').value = today();
+  populateDropdowns(); renderExchangeRates(); renderTripSelector();
+  loadTrips().then(() => loadExpenses());
+}
+
+// 建立下拉選單
+function populateDropdowns() {
+  const currOptions = Object.keys(RATES).map(c => `<option value="${c}">${c}</option>`).join('');
+  document.querySelectorAll('.currency-select').forEach(el => el.innerHTML = currOptions);
+  document.getElementById('filter-curr').innerHTML += currOptions;
+  const catOptions = Object.entries(CAT_INFO).map(([key, info]) => `<option value="${key}">${info.label}</option>`).join('');
+  document.querySelectorAll('.category-select').forEach(el => el.innerHTML = catOptions);
+  document.getElementById('filter-cat').innerHTML += catOptions;
+}
+
+function renderExchangeRates() {
+  document.getElementById('exchange-grid-container').innerHTML = Object.entries(RATES)
+    .filter(([curr]) => curr !== 'TWD')
+    .map(([curr, rate]) => `<div class="exchange-card"><div class="curr">${curr}</div><div class="rate">1 ${curr} ≈ ${rate} TWD</div></div>`).join('');
+}
+
+// ================= 旅程管理邏輯 =================
+function renderTripSelector() {
+  document.getElementById('global-trip-selector').innerHTML = trips.map(t => `<option value="${t.id}" ${t.id === currentTripId ? 'selected' : ''}>${t.name}</option>`).join('');
+}
+
+function switchTrip() {
+  currentTripId = document.getElementById('global-trip-selector').value;
+  localStorage.setItem('current_trip_id', currentTripId);
+  // 切換旅程後需重新從雲端載入該旅程的資料
+  if (!PROJECT_ID.includes('請替換成')) {
+    loadExpenses();
+  } else {
+    updateState();
+  }
+}
+
+function addTrip() {
+  const name = prompt('請輸入新旅程的名稱（例如：日本關西五日遊）：');
+  if (!name || !name.trim()) return;
+  const newTrip = { id: 'trip_' + Date.now().toString(36), name: name.trim() };
+  trips.push(newTrip);
+  localStorage.setItem('travel_trips', JSON.stringify(trips));
+  currentTripId = newTrip.id;
+  localStorage.setItem('current_trip_id', currentTripId);
+  renderTripSelector(); updateState();
+  // 同步到雲端
+  if (!PROJECT_ID.includes('請替換成')) addTripToCloud(newTrip);
+}
+
+function editTrip() {
+  const currentTrip = trips.find(t => t.id === currentTripId);
+  if (!currentTrip) return;
+  const newName = prompt('請輸入新的旅程名稱：', currentTrip.name);
+  if (newName !== null && newName.trim() !== '') {
+    currentTrip.name = newName.trim();
+    localStorage.setItem('travel_trips', JSON.stringify(trips));
+    renderTripSelector();
+    // 同步到雲端
+    if (!PROJECT_ID.includes('請替換成')) editTripInCloud(currentTrip);
+  }
+}
+
+function deleteTrip() {
+  if (trips.length <= 1) {
+    alert('至少需保留一個旅程，無法刪除！');
+    return;
+  }
+  const currentTrip = trips.find(t => t.id === currentTripId);
+  if (!confirm(`確定要刪除旅程「${currentTrip.name}」嗎？\n注意：這會將旅程從選單中移除（但不會刪除雲端內的記帳紀錄）。`)) return;
+
+  const deletedId = currentTripId;
+  trips = trips.filter(t => t.id !== currentTripId);
+  localStorage.setItem('travel_trips', JSON.stringify(trips));
+  currentTripId = trips[0].id;
+  localStorage.setItem('current_trip_id', currentTripId);
+  renderTripSelector(); updateState();
+  // 同步到雲端
+  if (!PROJECT_ID.includes('請替換成')) deleteTripFromCloud(deletedId);
+}
+
+// 自動分類
+function autoAnalyze() {
+  clearTimeout(analyzeTimer);
+  const name = document.getElementById('f-name').value.trim().toLowerCase();
+  const tag = document.getElementById('f-ai-tag');
+  const txt = document.getElementById('f-ai-text');
+  
+  if (!name) { tag.style.display = 'none'; return; }
+  tag.style.display = 'flex'; txt.innerHTML = '關鍵字分析中...';
+  
+  analyzeTimer = setTimeout(() => {
+    let matchedCat = 'other';
+    for (const [cat, kws] of Object.entries(CAT_KEYWORDS)) {
+      if (kws.some(k => name.includes(k.toLowerCase()))) { matchedCat = cat; break; }
+    }
+    document.getElementById('f-category').value = matchedCat;
+    txt.textContent = '自動分類為「' + CAT_INFO[matchedCat].label + '」';
+  }, 400);
+}
+
+// ================= 雲端與資料操作 =================
+// ── 認證功能 ──────────────────────────────────────
+function switchAuthTab(tab) {
+  document.getElementById('auth-login').style.display = tab === 'login' ? '' : 'none';
+  document.getElementById('auth-register').style.display = tab === 'register' ? '' : 'none';
+  document.querySelectorAll('.auth-tab').forEach((el, i) => {
+    el.classList.toggle('active', (i === 0) === (tab === 'login'));
+  });
+  document.getElementById('auth-error').textContent = '';
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const btn = document.getElementById('login-btn');
+  const errEl = document.getElementById('auth-error');
+  if (!email || !password) { errEl.textContent = '請填寫 Email 和密碼'; return; }
+  btn.disabled = true; btn.textContent = '登入中...'; errEl.textContent = '';
+  try {
+    await account.createEmailPasswordSession(email, password);
+    const user = await account.get();
+    onLoginSuccess(user);
+  } catch (err) {
+    errEl.textContent = err.message.includes('Invalid credentials') ? 'Email 或密碼錯誤' : '登入失敗：' + err.message;
+    btn.disabled = false; btn.innerHTML = '<i class="ti ti-login"></i> 登入';
+  }
+}
+
+async function doRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  const btn = document.getElementById('reg-btn');
+  const errEl = document.getElementById('auth-error');
+  if (!name || !email || !password) { errEl.textContent = '請填寫所有欄位'; return; }
+  if (password.length < 8) { errEl.textContent = '密碼至少需要 8 位'; return; }
+  btn.disabled = true; btn.textContent = '註冊中...'; errEl.textContent = '';
+  try {
+    await account.create(ID.unique(), email, password, name);
+    await account.createEmailPasswordSession(email, password);
+    const user = await account.get();
+    onLoginSuccess(user);
+  } catch (err) {
+    const msg = err.message.includes('already exists') ? '此 Email 已被註冊' : '註冊失敗：' + err.message;
+    errEl.textContent = msg;
+    btn.disabled = false; btn.innerHTML = '<i class="ti ti-user-plus"></i> 註冊並登入';
+  }
+}
+
+async function doLogout() {
+  try {
+    await account.deleteSession('current');
+  } catch(e) {}
+  currentUser = null;
+  expenses = []; trips = [];
+  document.getElementById('user-info').style.display = 'none';
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-btn').disabled = false;
+  document.getElementById('login-btn').innerHTML = '<i class="ti ti-login"></i> 登入';
+  document.getElementById('auth-error').textContent = '';
+  switchAuthTab('login');
+}
+
+// ── 旅程雲端同步 ──────────────────────────────────────
+async function loadTrips() {
+  try {
+    const response = await databases.listDocuments(DB_ID, TRIPS_COL_ID, [Query.equal('userId', currentUser.$id), Query.limit(100)]);
+    if (response.documents.length > 0) {
+      // 雲端有資料，以雲端為主
+      trips = response.documents.map(doc => ({ id: doc.tripId, name: doc.name, docId: doc.$id }));
+      localStorage.setItem('travel_trips', JSON.stringify(trips));
+      // 確保 currentTripId 有效
+      if (!trips.find(t => t.id === currentTripId)) {
+        currentTripId = trips[0].id;
+        localStorage.setItem('current_trip_id', currentTripId);
+      }
+    } else {
+      // 雲端沒有資料，把本地旅程同步上雲端
+      await syncLocalTripsToCloud();
+    }
+    renderTripSelector();
+  } catch (err) {
+    console.warn('loadTrips failed:', err.message);
+    // 若是 index 缺失錯誤，提示使用者
+    if (err.message && (err.message.includes('index') || err.code === 400)) {
+      document.getElementById('cloud-status').innerHTML = '<i class="ti ti-alert-circle"></i> 請在 Appwrite 為 userId 欄位建立 Index';
+      document.getElementById('cloud-status').style.color = '#A32D2D';
+      document.getElementById('cloud-status').style.background = '#FCEBEB';
+    }
+    renderTripSelector();
+  }
+}
+
+async function syncLocalTripsToCloud() {
+  for (const trip of trips) {
+    try {
+      await databases.createDocument(DB_ID, TRIPS_COL_ID, ID.unique(), {
+        tripId: trip.id, name: trip.name, userId: currentUser.$id
+      });
+    } catch (e) { console.warn('syncTrip failed:', e.message); }
+  }
+}
+
+async function addTripToCloud(trip) {
+  try {
+    const doc = await databases.createDocument(DB_ID, TRIPS_COL_ID, ID.unique(), {
+      tripId: trip.id, name: trip.name, userId: currentUser.$id
+    });
+    trip.docId = doc.$id;
+  } catch (err) {
+    console.warn('addTripToCloud failed:', err.message);
+  }
+}
+
+async function editTripInCloud(trip) {
+  try {
+    if (trip.docId) {
+      await databases.updateDocument(DB_ID, TRIPS_COL_ID, trip.docId, { name: trip.name });
+    } else {
+      // 找不到 docId，重新查詢
+      const res = await databases.listDocuments(DB_ID, TRIPS_COL_ID, [Query.equal('tripId', trip.id)]);
+      if (res.documents.length > 0) {
+        await databases.updateDocument(DB_ID, TRIPS_COL_ID, res.documents[0].$id, { name: trip.name });
+        trip.docId = res.documents[0].$id;
+      }
+    }
+  } catch (err) { console.warn('editTripInCloud failed:', err.message); }
+}
+
+async function deleteTripFromCloud(tripId) {
+  try {
+    const res = await databases.listDocuments(DB_ID, TRIPS_COL_ID, [Query.equal('tripId', tripId)]);
+    for (const doc of res.documents) {
+      await databases.deleteDocument(DB_ID, TRIPS_COL_ID, doc.$id);
+    }
+  } catch (err) { console.warn('deleteTripFromCloud failed:', err.message); }
+}
+
+async function loadExpenses() {
+  const statusEl = document.getElementById('cloud-status');
+  statusEl.innerHTML = '<i class="ti ti-loader"></i> 同步中...';
+  statusEl.style.color = '#1976d2';
+  statusEl.style.background = '#e3f2fd';
+  try {
+    // 用 Query 篩選當前旅程，避免撈到其他旅程的資料
+    const response = await databases.listDocuments(DB_ID, COL_ID, [
+      Query.equal('userId', currentUser.$id),
+      Query.equal('tripId', currentTripId),
+      Query.limit(500)
+    ]);
+    // 保留其他旅程在記憶體中，只替換當前旅程的資料
+    expenses = expenses.filter(e => e.tripId !== currentTripId);
+    const fetched = response.documents.map(doc => ({
+      id: doc.$id, tripId: doc.tripId, name: doc.name, amount: doc.amount, currency: doc.currency,
+      date: doc.date, category: doc.category, location: doc.location || '', note: doc.note || '',
+      imageUrl: doc.imageUrl || ''
+    }));
+    expenses = [...expenses, ...fetched];
+    statusEl.innerHTML = '<i class="ti ti-cloud-check"></i> 同步完成';
+    statusEl.style.color = '#1D9E75';
+    statusEl.style.background = '#E1F5EE';
+    updateState();
+  } catch (err) {
+    console.error('loadExpenses error:', err);
+    const isIndexErr = err.message && (err.message.includes('index') || err.code === 400);
+    statusEl.innerHTML = isIndexErr
+      ? '<i class="ti ti-alert-circle"></i> 請在 Appwrite 為 userId 欄位建立 Index'
+      : '<i class="ti ti-alert-circle"></i> 連線失敗，顯示本地快取';
+    statusEl.style.color = '#A32D2D';
+    statusEl.style.background = '#FCEBEB';
+    // 連線失敗時仍嘗試讀取 localStorage 備份
+    const cached = JSON.parse(localStorage.getItem('local_fallback_expenses') || '[]');
+    if (cached.length && !expenses.length) {
+      expenses = cached;
+    }
+    updateState();
+  }
+}
+
+async function saveExpense() {
+  const name = document.getElementById('f-name').value.trim();
+  const amount = parseFloat(document.getElementById('f-amount').value);
+  if (!name || isNaN(amount) || amount <= 0) { alert('請填寫完整'); return; }
+  
+  const newExpense = {
+    tripId: currentTripId, name: name, amount: amount, currency: document.getElementById('f-currency').value,
+    date: document.getElementById('f-date').value || today(), category: document.getElementById('f-category').value,
+    location: document.getElementById('f-location').value || '', note: document.getElementById('f-note').value || '',
+    imageUrl: '', userId: currentUser ? currentUser.$id : ''
+  };
+
+  if (PROJECT_ID.includes('請替換成')) {
+    newExpense.id = Date.now().toString(36); expenses.push(newExpense);
+    localStorage.setItem('local_fallback_expenses', JSON.stringify(expenses));
+    clearForm(); switchTab('list'); updateState(); return;
+  }
+
+  try {
+    const saved = await databases.createDocument(DB_ID, COL_ID, ID.unique(), newExpense);
+    // 樂觀更新：立即加入本地，不必等重新載入
+    expenses.push({ ...newExpense, id: saved.$id });
+    clearForm(); switchTab('list'); updateState();
+    // 背景同步確認
+    loadExpenses();
+  } catch (err) {
+    console.error('saveExpense error:', err);
+    alert("儲存失敗，請確認 Appwrite 設定及網路連線");
+  }
+}
+
+async function updateExpense() {
+  if (!editingId) return;
+  const updatedData = {
+    name: document.getElementById('e-name').value, amount: parseFloat(document.getElementById('e-amount').value),
+    currency: document.getElementById('e-currency').value, date: document.getElementById('e-date').value,
+    category: document.getElementById('e-category').value, location: document.getElementById('e-location').value || '',
+    note: document.getElementById('e-note').value || ''
+  };
+
+  // 若有補傳圖片，保留 imageUrl；若使用者按了移除，設為空字串
+  const existingExpense = expenses.find(x => x.id === editingId);
+  const imgPreviewVisible = document.getElementById('e-img-preview').style.display !== 'none';
+  if (!imgPreviewVisible) {
+    updatedData.imageUrl = ''; // 使用者移除了圖片
+  } else if (existingExpense?.imageUrl && !editImageFile) {
+    updatedData.imageUrl = existingExpense.imageUrl; // 保留原圖
+  }
+
+  if (PROJECT_ID.includes('請替換成')) {
+    // 本機模式：用 dataUrl 暫存
+    if (editImageFile) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        updatedData.imageUrl = e.target.result;
+        const idx = expenses.findIndex(x => x.id === editingId);
+        if (idx > -1) expenses[idx] = { ...expenses[idx], ...updatedData };
+        localStorage.setItem('local_fallback_expenses', JSON.stringify(expenses));
+        closeModal(); updateState();
+      };
+      reader.readAsDataURL(editImageFile);
+      return;
+    }
+    const idx = expenses.findIndex(x => x.id === editingId);
+    if (idx > -1) expenses[idx] = { ...expenses[idx], ...updatedData };
+    localStorage.setItem('local_fallback_expenses', JSON.stringify(expenses));
+    closeModal(); updateState(); return;
+  }
+
+  try {
+    // 嘗試上傳補傳的圖片
+    if (editImageFile && !BUCKET_ID.includes('請替換成')) {
+      try {
+        const uploadedFile = await storage.createFile(BUCKET_ID, ID.unique(), editImageFile);
+        updatedData.imageUrl = storage.getFileView(BUCKET_ID, uploadedFile.$id).toString();
+      } catch (imgErr) {
+        console.warn('補傳圖片上傳失敗:', imgErr.message);
+      }
+    }
+    await databases.updateDocument(DB_ID, COL_ID, editingId, updatedData);
+    closeModal();
+    loadExpenses();
+  } catch (err) {
+    console.error('updateExpense error:', err);
+    alert("更新失敗，請確認網路連線及 Appwrite 設定");
+  }
+}
+
+function handleEditFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  editImageFile = file;
+  document.getElementById('e-img-filename').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('e-img').src = ev.target.result;
+    document.getElementById('e-img-preview').style.display = '';
+    document.getElementById('e-img-clear-btn').style.display = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearEditImage() {
+  editImageFile = null;
+  document.getElementById('e-img-preview').style.display = 'none';
+  document.getElementById('e-img-clear-btn').style.display = 'none';
+  document.getElementById('e-img-filename').textContent = '（圖片將被移除）';
+  document.getElementById('e-file-input').value = '';
+}
+
+async function deleteExpense(id) {
+  if (!confirm('確定要刪除這筆花費嗎？')) return;
+  if (PROJECT_ID.includes('請替換成')) {
+    expenses = expenses.filter(e => e.id !== id);
+    localStorage.setItem('local_fallback_expenses', JSON.stringify(expenses)); updateState(); return;
+  }
+  try {
+    await databases.deleteDocument(DB_ID, COL_ID, id);
+    // 樂觀更新：立即移除本地
+    expenses = expenses.filter(e => e.id !== id);
+    updateState();
+    loadExpenses();
+  } catch (err) {
+    console.error('deleteExpense error:', err);
+    alert("刪除失敗，請確認網路連線");
+  }
+}
+
+// ================= 畫面渲染與 UI =================
+function updateState() {
+  const currentExp = getCurrentExpenses();
+  const tots = currentExp.map(e => toTWD(e.amount, e.currency));
+  const total = tots.reduce((a, b) => a + b, 0);
+  const todayE = currentExp.filter(e => e.date === today()).reduce((a, e) => a + toTWD(e.amount, e.currency), 0);
+  
+  document.getElementById('stat-total').textContent = '$' + fmt(total);
+  document.getElementById('stat-count').textContent = currentExp.length;
+  document.getElementById('stat-max').textContent = '$' + fmt(tots.length ? Math.max(...tots) : 0);
+  document.getElementById('stat-today').textContent = '$' + fmt(todayE);
+  renderList(); renderAnalysis();
+}
+
+function renderList() {
+  const cat = document.getElementById('filter-cat').value; const curr = document.getElementById('filter-curr').value;
+  const q = document.getElementById('filter-search').value.toLowerCase();
+  
+  let list = getCurrentExpenses().filter(e => {
+    if (cat && e.category !== cat) return false; if (curr && e.currency !== curr) return false;
+    if (q && !e.name.toLowerCase().includes(q) && !(e.location || '').toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => b.date.localeCompare(a.date));
+
+  const el = document.getElementById('expense-list');
+  if (!list.length) { el.innerHTML = '<div class="empty-state"><i class="ti ti-receipt-off"></i><p>尚無記錄</p></div>'; return; }
+  
+  el.innerHTML = list.map(e => {
+    const info = CAT_INFO[e.category] || CAT_INFO.other;
+    const twd = toTWD(e.amount, e.currency);
+    const receiptBtn = e.imageUrl ? `<a href="${e.imageUrl}" target="_blank" class="receipt-link"><i class="ti ${e.imageUrl.match(/\.(pdf)$/i) ? 'ti-file-type-pdf' : e.imageUrl.match(/\.(xlsx|xls)$/i) ? 'ti-file-type-xls' : e.imageUrl.match(/\.(doc|docx)$/i) ? 'ti-file-type-doc' : 'ti-photo'}"></i> 查看附件</a>` : '';
+
+    return `<div class="expense-item"><div class="expense-icon" style="background:${info.bg}"><i class="ti ${info.icon}" style="color:${info.color}"></i></div><div class="expense-info"><div class="expense-name">${e.name} ${receiptBtn}</div><div class="expense-meta"><span class="category-chip" style="background:${info.bg}; color:${info.color}">${info.label}</span>${e.location ? `<i class="ti ti-map-pin"></i>${e.location}` : ''}<i class="ti ti-calendar"></i>${e.date}</div></div><div class="expense-amount"><div class="original">${e.currency !== 'TWD' ? e.currency + ' ' + fmt(e.amount) : ''}</div><div class="twd">TWD ${fmt(twd)}</div></div><div class="expense-actions"><button class="btn sm" onclick="openEdit('${e.id}')"><i class="ti ti-edit"></i></button><button class="btn sm danger" onclick="deleteExpense('${e.id}')"><i class="ti ti-trash"></i></button></div></div>`;
+  }).join('');
+}
+
+function renderAnalysis() {
+  const currentExp = getCurrentExpenses();
+  const catTotals = {}, locTotals = {};
+  currentExp.forEach(e => {
+    const twd = toTWD(e.amount, e.currency);
+    catTotals[e.category] = (catTotals[e.category] || 0) + twd;
+    if (e.location) locTotals[e.location] = (locTotals[e.location] || 0) + twd;
+  });
+  
+  const total = Object.values(catTotals).reduce((a, b) => a + b, 0) || 1;
+  document.getElementById('chart-cat').innerHTML = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).map(([cat, val]) => {
+      const pct = (val / total * 100).toFixed(1); const info = CAT_INFO[cat];
+      return `<div class="chart-bar-row"><div class="bar-label">${info.label}</div><div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${info.color}">${pct}%</div></div><div class="bar-val">TWD ${fmt(val)}</div></div>`;
+    }).join('') || '<p style="color:var(--color-text-secondary);font-size:14px">尚無資料</p>';
+
+  const locTotal = Object.values(locTotals).reduce((a,v)=>a+v, 0) || 1;
+  document.getElementById('chart-loc').innerHTML = Object.entries(locTotals).sort((a,b)=>b[1]-a[1]).map(([loc,val]) => {
+    const pct = (val/locTotal*100).toFixed(1);
+    return `<div class="chart-bar-row"><div class="bar-label" style="width:70px">${loc}</div><div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:#1D9E75">${pct}%</div></div><div class="bar-val">TWD ${fmt(val)}</div></div>`;
+  }).join('') || '<p style="color:var(--color-text-secondary);font-size:14px">尚無資料</p>';
+}
+
+function switchTab(name) {
+  ['list', 'add', 'ocr', 'analysis'].forEach(t => { document.getElementById('tab-' + t).style.display = t === name ? '' : 'none'; });
+  document.querySelectorAll('.tab').forEach((el, i) => { el.classList.toggle('active', ['list', 'add', 'ocr', 'analysis'][i] === name); });
+}
+function clearForm() { ['f-name', 'f-amount', 'f-location', 'f-note'].forEach(id => document.getElementById(id).value = ''); document.getElementById('f-currency').value = 'TWD'; document.getElementById('f-category').value = 'food'; document.getElementById('f-ai-tag').style.display = 'none'; }
+function openEdit(id) {
+  const e = expenses.find(x => x.id === id); if (!e) return; editingId = id;
+  document.getElementById('e-name').value = e.name; document.getElementById('e-amount').value = e.amount; document.getElementById('e-currency').value = e.currency; document.getElementById('e-date').value = e.date; document.getElementById('e-category').value = e.category; document.getElementById('e-location').value = e.location || ''; document.getElementById('e-note').value = e.note || '';
+  // 補傳圖片：重設狀態，顯示現有圖片
+  editImageFile = null;
+  document.getElementById('e-file-input').value = '';
+  document.getElementById('e-img-filename').textContent = '';
+  if (e.imageUrl) {
+    document.getElementById('e-img').src = e.imageUrl;
+    document.getElementById('e-img-preview').style.display = '';
+    document.getElementById('e-img-clear-btn').style.display = '';
+  } else {
+    document.getElementById('e-img-preview').style.display = 'none';
+    document.getElementById('e-img-clear-btn').style.display = 'none';
+  }
+  document.getElementById('edit-modal').style.display = 'flex';
+}
+function closeModal() { document.getElementById('edit-modal').style.display = 'none'; editingId = null; editImageFile = null; }
+
+function exportCSV() {
+  const header = ['旅程','名稱','金額','幣別','TWD換算','日期','類別','地點','備註'];
+  const tripName = trips.find(t => t.id === currentTripId)?.name || '';
+  const rows = getCurrentExpenses().map(e => [tripName, e.name, e.amount, e.currency, Math.round(toTWD(e.amount,e.currency)), e.date, CAT_INFO[e.category]?.label||e.category, e.location||'', e.note||'']);
+  const csv = [header, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv], { type: 'text/csv;charset=utf-8' })); a.download = `${tripName}_花費記錄.csv`; a.click();
+}
+
+// ================= OCR 發票上傳 =================
+function handleDragOver(e) { e.preventDefault(); document.getElementById('upload-area').classList.add('drag'); }
+function handleDragLeave() { document.getElementById('upload-area').classList.remove('drag'); }
+function isAcceptedFile(f) {
+  if (f.type.startsWith('image/')) return true;
+  const ext = f.name.split('.').pop().toLowerCase();
+  return ['pdf','xlsx','xls','doc','docx','csv','txt'].includes(ext);
+}
+
+function getFileIcon(file) {
+  if (file.type.startsWith('image/')) return 'ti-photo';
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext === 'pdf') return 'ti-file-type-pdf';
+  if (['xlsx','xls'].includes(ext)) return 'ti-file-type-xls';
+  if (['doc','docx'].includes(ext)) return 'ti-file-type-doc';
+  if (ext === 'csv') return 'ti-file-spreadsheet';
+  return 'ti-file-text';
+}
+
+function handleDrop(e) {
+  e.preventDefault(); handleDragLeave();
+  const files = Array.from(e.dataTransfer.files).filter(isAcceptedFile);
+  if (files.length) startOcrQueue(files);
+}
+function handleFileSelect(e) {
+  const files = Array.from(e.target.files).filter(isAcceptedFile);
+  if (files.length) startOcrQueue(files);
+}
+
+function startOcrQueue(files) {
+  ocrQueue = files;
+  ocrQueueIndex = 0;
+  processQueueItem();
+}
+
+function processQueueItem() {
+  if (ocrQueueIndex >= ocrQueue.length) return;
+  const file = ocrQueue[ocrQueueIndex];
+  processFile(file);
+}
+
+function nextQueueItem() {
+  ocrQueueIndex++;
+  if (ocrQueueIndex < ocrQueue.length) {
+    // 顯示繼續處理下一張的提示
+    const status = document.getElementById('ocr-status');
+    status.style.display = '';
+    status.innerHTML = `<div class="tag-analyzing"><i class="ti ti-loader"></i> 處理第 ${ocrQueueIndex + 1} / ${ocrQueue.length} 張...</div>`;
+    setTimeout(() => processQueueItem(), 600);
+  } else {
+    // 全部完成
+    ocrQueue = [];
+    ocrQueueIndex = 0;
+  }
+}
+
+function processFile(file) {
+  currentOcrFile = file;
+  const isImage = file.type.startsWith('image/');
+  const ext = file.name.split('.').pop().toLowerCase();
+  const icon = getFileIcon(file);
+
+  // 若有多張，在標題顯示進度
+  const total = ocrQueue.length;
+  const current = ocrQueueIndex + 1;
+  const progressHint = total > 1 ? ` (第 ${current} / ${total} 份)` : '';
+  document.querySelector('#tab-ocr .section-title').textContent = '上傳發票與影像留存 (加入至當前旅程)' + progressHint;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    currentOcrDataUrl = e.target.result;
+    const previewEl = document.getElementById('ocr-preview');
+    const imgEl = document.getElementById('ocr-img');
+
+    if (isImage) {
+      // 圖片：直接顯示預覽
+      imgEl.style.display = '';
+      imgEl.src = currentOcrDataUrl;
+      previewEl.style.display = '';
+      // 移除舊的檔案資訊列（如有）
+      const oldInfo = previewEl.querySelector('.file-info-bar');
+      if (oldInfo) oldInfo.remove();
+    } else {
+      // 非圖片：顯示檔案資訊列
+      imgEl.style.display = 'none';
+      let infoBar = previewEl.querySelector('.file-info-bar');
+      if (!infoBar) {
+        infoBar = document.createElement('div');
+        infoBar.className = 'file-info-bar';
+        infoBar.style.cssText = 'display:flex;align-items:center;gap:12px;padding:16px;background:var(--color-bg-secondary);border-radius:8px;border:1px solid var(--color-border-tertiary)';
+        previewEl.appendChild(infoBar);
+      }
+      infoBar.innerHTML = `
+        <i class="ti ${icon}" style="font-size:2.5rem;color:var(--c-accent)"></i>
+        <div>
+          <div style="font-weight:600;font-size:0.95rem">${file.name}</div>
+          <div style="font-size:0.8rem;color:var(--color-text-secondary);margin-top:2px">${ext.toUpperCase()} · ${(file.size/1024).toFixed(0)} KB</div>
+        </div>`;
+      previewEl.style.display = '';
+    }
+    runOCRMock();
+  };
+  reader.readAsDataURL(file);
+}
+
+function runOCRMock() {
+  const status = document.getElementById('ocr-status');
+  status.style.display = '';
+  status.innerHTML = '<div class="tag-analyzing"><i class="ti ti-sparkles"></i> 模擬 OCR 辨識中...<span class="loading-dot">.</span><span class="loading-dot">.</span><span class="loading-dot">.</span></div>';
+  document.getElementById('ocr-fields').style.display = 'none';
+
+  setTimeout(() => {
+    document.getElementById('ocr-name').value = '模擬發票消費';
+    document.getElementById('ocr-amount').value = '1200';
+    document.getElementById('ocr-currency').value = 'TWD';
+    document.getElementById('ocr-date').value = today();
+    document.getElementById('ocr-category').value = 'shopping';
+    
+    status.innerHTML = '<div class="tag-analyzing"><i class="ti ti-check"></i> 辨識完成，請確認以下資訊</div>';
+    document.getElementById('ocr-fields').style.display = '';
+  }, 1500);
+}
+
+function resetOcrState(full = true) {
+  document.getElementById('ocr-fields').style.display = 'none';
+  document.getElementById('ocr-preview').style.display = 'none';
+  document.getElementById('ocr-status').style.display = 'none';
+  currentOcrFile = null;
+  currentOcrDataUrl = null;
+  if (full) {
+    document.getElementById('hidden-file').value = '';
+    ocrQueue = [];
+    ocrQueueIndex = 0;
+  }
+}
+
+async function saveOcrExpense() {
+  const newExpense = {
+    tripId: currentTripId,
+    name: document.getElementById('ocr-name').value.trim(),
+    amount: parseFloat(document.getElementById('ocr-amount').value),
+    currency: document.getElementById('ocr-currency').value,
+    date: document.getElementById('ocr-date').value || today(),
+    category: document.getElementById('ocr-category').value,
+    location: '',
+    note: currentOcrFile && !currentOcrFile.type.startsWith('image/') ? `（附件：${currentOcrFile.name}）` : '（OCR辨識）',
+    imageUrl: '', userId: currentUser ? currentUser.$id : ''
+  };
+  
+  if (PROJECT_ID.includes('請替換成')) {
+    newExpense.id = Date.now().toString(36);
+    if (currentOcrDataUrl) newExpense.imageUrl = currentOcrDataUrl; 
+    expenses.push(newExpense);
+    localStorage.setItem('local_fallback_expenses', JSON.stringify(expenses));
+    if (ocrQueue.length > 1 && ocrQueueIndex < ocrQueue.length - 1) {
+      resetOcrState(false); nextQueueItem();
+    } else {
+      document.querySelector('#tab-ocr .section-title').textContent = '上傳發票與影像留存 (加入至當前旅程)';
+      resetOcrState(true); switchTab('list'); updateState();
+    }
+    return;
+  }
+
+  try {
+    document.getElementById('cloud-status').innerHTML = '<i class="ti ti-loader"></i> 儲存記錄中...';
+    
+    // 嘗試上傳圖片，失敗時靜默略過，不影響記帳儲存
+    if (currentOcrFile && !BUCKET_ID.includes('請替換成')) {
+      try {
+        const uploadedFile = await storage.createFile(BUCKET_ID, ID.unique(), currentOcrFile);
+        const viewUrl = storage.getFileView(BUCKET_ID, uploadedFile.$id);
+        newExpense.imageUrl = viewUrl.toString();
+      } catch (imgErr) {
+        console.warn('圖片上傳失敗（記帳仍會儲存）:', imgErr.message);
+        // 圖片上傳失敗不影響記帳，繼續執行
+      }
+    }
+
+    await databases.createDocument(DB_ID, COL_ID, ID.unique(), newExpense);
+    if (ocrQueue.length > 1 && ocrQueueIndex < ocrQueue.length - 1) {
+      // 還有下一張，不切換頁面，繼續處理
+      resetOcrState(false);
+      nextQueueItem();
+    } else {
+      // 全部完成，重設並切換到清單
+      document.querySelector('#tab-ocr .section-title').textContent = '上傳發票與影像留存 (加入至當前旅程)';
+      resetOcrState(true);
+      switchTab('list');
+      loadExpenses();
+    }
+  } catch (err) {
+    console.error('saveOcrExpense error:', err);
+    alert("記帳儲存失敗，請確認網路連線及 Appwrite 設定。");
+    document.getElementById('cloud-status').innerHTML = '<i class="ti ti-alert-circle"></i> 儲存失敗';
+  }
+}
+
+// 啟動應用
+initializeApp();
+</script>
+</body>
+</html>
